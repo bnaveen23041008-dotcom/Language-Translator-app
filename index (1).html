@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project | Language Translator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #10131c;
+      --panel: #1b1e29;
+      --line: #343846;
+      --muted: #a0a5b5;
+      --text: #eef0f7;
+      --accent: #91a3ff;
+      --accent-text: #101426;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 22px 14px 36px;
+      background: var(--page); color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .app { width: min(100%, 720px); margin: 0 auto; }
+    header { padding: 8px 4px 20px; }
+    h1 { margin: 0; font-size: clamp(25px, 5vw, 34px); }
+    .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+    .translator {
+      overflow: hidden; border: 1px solid var(--line); border-radius: 22px;
+      background: var(--panel); box-shadow: 0 14px 38px #0003;
+    }
+    .languages {
+      display: grid; grid-template-columns: 1fr 54px 1fr; gap: 12px;
+      align-items: end; padding: 20px; border-bottom: 1px solid var(--line);
+    }
+    label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 10px; }
+    select, button, textarea { font: inherit; }
+    select {
+      width: 100%; min-width: 0; padding: 15px 12px; border-radius: 14px;
+      color: var(--text); background: #191c27; border: 1px solid var(--line);
+    }
+    button {
+      border: 1px solid var(--line); background: transparent; color: var(--text);
+      border-radius: 14px; padding: 13px 17px; cursor: pointer;
+      transition: filter .15s, transform .15s;
+    }
+    button:hover { filter: brightness(1.18); }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .swap { height: 52px; padding: 0; font-size: 25px; }
+    .section { padding: 22px 24px; border-bottom: 1px solid var(--line); }
+    textarea {
+      width: 100%; min-height: 205px; resize: vertical; padding: 12px 4px;
+      border: 0; outline: 0; color: var(--text); background: transparent;
+      font-size: clamp(20px, 4vw, 27px); line-height: 1.5;
+    }
+    textarea::placeholder { color: #777d8e; }
+    .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .count { margin-left: auto; color: var(--muted); }
+    .result {
+      min-height: 205px; white-space: pre-wrap; overflow-wrap: anywhere;
+      padding: 12px 4px; font-size: clamp(20px, 4vw, 27px); line-height: 1.5;
+    }
+    .placeholder { color: #9298a9; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .primary {
+      background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+      font-weight: 700; padding: 16px 38px; font-size: 19px;
+    }
+    .bottom { padding: 22px 24px; }
+    .status { color: var(--muted); min-height: 20px; margin: 12px 0 0; font-size: 14px; }
+    @media (max-width: 480px) {
+      body { padding: 12px 8px 24px; }
+      .languages { padding: 14px 12px; grid-template-columns: 1fr 42px 1fr; gap: 7px; }
+      .section, .bottom { padding: 18px 16px; }
+      select { padding: 13px 7px; font-size: 14px; }
+      .swap { font-size: 20px; }
+      textarea, .result { min-height: 190px; }
+      button { padding: 12px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Project — Language Translator</h1>
+      <p class="subtitle">Translate text between languages</p>
+    </header>
+
+    <div class="translator">
+      <section class="languages">
+        <div>
+          <label for="sourceLang">Source language</label>
+          <select id="sourceLang" aria-label="Source language"></select>
+        </div>
+        <button class="swap" id="swapBtn" title="Swap languages" aria-label="Swap languages">⇄</button>
+        <div>
+          <label for="targetLang">Target language</label>
+          <select id="targetLang" aria-label="Target language"></select>
+        </div>
+      </section>
+
+      <section class="section">
+        <label for="inputText">Your text</label>
+        <textarea id="inputText" maxlength="3000" placeholder="Type or paste text here"></textarea>
+        <div class="toolbar">
+          <button id="listenInput">🔊 Listen</button>
+          <button id="clearBtn">Clear</button>
+          <span class="count" id="count">0 / 3000</span>
+        </div>
+      </section>
+
+      <section class="section">
+        <label>Translation</label>
+        <div class="result placeholder" id="outputText" aria-live="polite">Your translation will appear here.</div>
+        <div class="actions">
+          <button id="listenOutput" disabled>🔊 Listen</button>
+          <button id="copyBtn" disabled>Copy</button>
+        </div>
+      </section>
+
+      <section class="bottom">
+        <button class="primary" id="translateBtn">Translate</button>
+        <p class="status" id="status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // Language codes. When adding one, add it in server.py too.
+    const LANGUAGES = [
+      ["auto", "Detect language"],
+      ["en", "English"], ["hi", "Hindi"], ["ta", "Tamil"],
+      ["te", "Telugu"], ["ml", "Malayalam"], ["kn", "Kannada"],
+      ["bn", "Bengali"], ["mr", "Marathi"], ["gu", "Gujarati"],
+      ["pa", "Punjabi"], ["ur", "Urdu"], ["es", "Spanish"],
+      ["fr", "French"], ["de", "German"], ["it", "Italian"],
+      ["pt", "Portuguese"], ["ru", "Russian"], ["ja", "Japanese"],
+      ["ko", "Korean"], ["zh", "Chinese"], ["ar", "Arabic"]
+    ];
+
+    const source = document.getElementById("sourceLang");
+    const target = document.getElementById("targetLang");
+    const input = document.getElementById("inputText");
+    const output = document.getElementById("outputText");
+    const status = document.getElementById("status");
+    const translateBtn = document.getElementById("translateBtn");
+    const listenOutput = document.getElementById("listenOutput");
+    const copyBtn = document.getElementById("copyBtn");
+
+    function fillLanguages() {
+      for (const [code, name] of LANGUAGES) {
+        source.add(new Option(name, code));
+        if (code !== "auto") target.add(new Option(name, code));
+      }
+      source.value = "auto";
+      target.value = "hi";
+    }
+    fillLanguages();
+
+    input.addEventListener("input", () => {
+      document.getElementById("count").textContent = `${input.value.length} / 3000`;
+    });
+
+    document.getElementById("swapBtn").addEventListener("click", () => {
+      if (source.value === "auto") {
+        status.textContent = "Choose a source language before swapping.";
+        return;
+      }
+      const oldSource = source.value;
+      source.value = target.value;
+      target.value = oldSource;
+      const oldText = input.value;
+      input.value = output.classList.contains("placeholder") ? oldText : output.textContent;
+      output.textContent = "Your translation will appear here.";
+      output.classList.add("placeholder");
+      listenOutput.disabled = true;
+      copyBtn.disabled = true;
+      document.getElementById("count").textContent = `${input.value.length} / 3000`;
+      status.textContent = "";
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      input.value = "";
+      output.textContent = "Your translation will appear here.";
+      output.classList.add("placeholder");
+      document.getElementById("count").textContent = "0 / 3000";
+      listenOutput.disabled = true;
+      copyBtn.disabled = true;
+      status.textContent = "";
+    });
+
+    async function translateText() {
+      const text = input.value.trim();
+      if (!text) {
+        status.textContent = "Please enter some text to translate.";
+        input.focus();
+        return;
+      }
+      if (source.value === target.value) {
+        status.textContent = "Choose two different languages.";
+        return;
+      }
+
+      translateBtn.disabled = true;
+      translateBtn.textContent = "Translating...";
+      status.textContent = "Please wait while your text is translated.";
+      try {
+        const response = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, source: source.value, target: target.value })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not translate this text. Please try again.");
+        output.textContent = decodeEntities(data.translation);
+        output.classList.remove("placeholder");
+        listenOutput.disabled = false;
+        copyBtn.disabled = false;
+        status.textContent = "Translation completed.";
+      } catch (error) {
+        status.textContent = error.message || "Something went wrong. Please try again.";
+      } finally {
+        translateBtn.disabled = false;
+        translateBtn.textContent = "Translate";
+      }
+    }
+
+    // Convert encoded characters returned by the translation service.
+    function decodeEntities(value) {
+      const element = document.createElement("textarea");
+      element.innerHTML = value;
+      return element.value;
+    }
+
+    translateBtn.addEventListener("click", translateText);
+
+    function speak(text, languageCode) {
+      if (!("speechSynthesis" in window)) {
+        status.textContent = "Text-to-speech is not supported in this browser.";
+        return;
+      }
+      if (!text.trim()) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = languageCode === "auto" ? "en" : languageCode;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    document.getElementById("listenInput").addEventListener("click", () => {
+      speak(input.value, source.value);
+    });
+    listenOutput.addEventListener("click", () => speak(output.textContent, target.value));
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(output.textContent);
+        status.textContent = "Translation copied.";
+      } catch {
+        status.textContent = "Copy is unavailable. Select the translated text and copy it manually.";
+      }
+    });
+  </script>
+</body>
+</html>
